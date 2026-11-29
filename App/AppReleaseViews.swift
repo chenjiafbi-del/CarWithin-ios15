@@ -281,8 +281,9 @@ struct ReleaseDetailView: View {
         .navigationTitle(automatic ? CWL("版本更新") : CWL("版本详情"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if close != nil {
-                ToolbarItem(placement: .confirmationAction) {
+            // iOS 15 的 ToolbarContentBuilder 没有 buildIf：把条件放进 ToolbarItem 的 ViewBuilder 里。
+            ToolbarItem(placement: .confirmationAction) {
+                if close != nil {
                     Button(CWL("完成")) {
                         if automatic { AppUpdatePolicy().snooze() }
                         finish()
