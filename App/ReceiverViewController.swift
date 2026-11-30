@@ -2517,6 +2517,55 @@ extension ReceiverViewController {
     private func page(_ title: String, _ build: @escaping () -> [SettingsSection]) -> SettingsPageController {
         SettingsPageController(title: title, build: build)
     }
+
+    // MARK: - CarPlay 调试（iOS 15 回连排查）
+
+    private func carPlayDebugPage() -> SettingsPageController {
+        page("CarPlay 调试") { [unowned self] in
+            let transport = UISwitch()
+            transport.isOn = CarPlayDebug.transportType == 1
+            transport.addTarget(self, action: #selector(self.carPlayDebugTransportChanged(_:)), for: .valueChanged)
+
+            let omitWiFi = UISwitch()
+            omitWiFi.isOn = CarPlayDebug.omitWiFiGroup
+            omitWiFi.addTarget(self, action: #selector(self.carPlayDebugOmitWiFiChanged(_:)), for: .valueChanged)
+
+            let carPlayService = UISwitch()
+            carPlayService.isOn = CarPlayDebug.advertiseCarPlayServices
+            carPlayService.addTarget(self, action: #selector(self.carPlayDebugServiceChanged(_:)), for: .valueChanged)
+
+            let timeout = UISwitch()
+            timeout.isOn = CarPlayDebug.controlTimeout > 60
+            timeout.addTarget(self, action: #selector(self.carPlayDebugTimeoutChanged(_:)), for: .valueChanged)
+
+            return [SettingsSection(footer: CWL("用于排查 iOS 15 下 0x4301 发出后不回连 7000 端口的问题。每次修改后请停止并重新启动 CarPlay，再查看日志。"), [
+                .control("传输类型 1（USB 语义）", icon: ("cable.connector", .systemBlue), transport),
+                .control("0x4301 省略 Wi-Fi 组", icon: ("wifi.slash", .systemOrange), omitWiFi),
+                .control("额外广播 _carplay 服务", icon: ("antenna.radiowaves.left.and.right", .systemPurple), carPlayService),
+                .control("控制连接超时 120 秒", icon: ("timer", .systemGray), timeout)
+            ])]
+        }
+    }
+
+    @objc private func carPlayDebugTransportChanged(_ sender: UISwitch) {
+        CarPlayDebug.setTransportType(sender.isOn ? 1 : 2)
+        log(String(format: CWL("调试：传输类型 → %d"), CarPlayDebug.transportType))
+    }
+
+    @objc private func carPlayDebugOmitWiFiChanged(_ sender: UISwitch) {
+        CarPlayDebug.omitWiFiGroup = sender.isOn
+        log(String(format: CWL("调试：0x4301 省略 Wi-Fi 组 → %@"), sender.isOn ? "是" : "否"))
+    }
+
+    @objc private func carPlayDebugServiceChanged(_ sender: UISwitch) {
+        CarPlayDebug.advertiseCarPlayServices = sender.isOn
+        log(String(format: CWL("调试：额外广播 _carplay 服务 → %@"), sender.isOn ? "是" : "否"))
+    }
+
+    @objc private func carPlayDebugTimeoutChanged(_ sender: UISwitch) {
+        CarPlayDebug.setControlTimeout(sender.isOn ? 120 : 45)
+        log(String(format: CWL("调试：控制连接超时 → %.0f 秒"), CarPlayDebug.controlTimeout))
+    }
     private func alert(_ title: String, _ message: String) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: CWL("好"), style: .default))
@@ -2718,6 +2767,7 @@ extension ReceiverViewController {
                         DeveloperSupportViewController()
                     },
                     .page(CWL("诊断与实验"), icon: ("stethoscope", .systemTeal)) { [unowned self] in self.diagnosticsPage() },
+                    .page("CarPlay 调试", icon: ("ladybug.fill", .systemRed)) { [unowned self] in self.carPlayDebugPage() },
                     .externalLink(CWL("反馈与建议"), icon: ("bubble.left.and.bubble.right.fill", .systemBlue)) {
                         UIApplication.shared.open(URL(string: "https://v.wjx.cn/vm/e5IX6eZ.aspx")!)
                     },

@@ -80,6 +80,7 @@ final class NativeReceiver {
     var onCarUIRequested: (() -> Void)?
     // NetService must be published/stopped on a thread with a run loop (main).
     private var discoveryService: NetService?
+    private var carPlayDiscoveryServices: [NetService] = []
     var onLog: ((String) -> Void)?
     var onListening: ((UInt16) -> Void)?
     var onControlConnected: (() -> Void)?
@@ -238,12 +239,23 @@ final class NativeReceiver {
             self.listen(configuration: configuration, identity: identity, port: configuration.port, onReady: listening)
         }
     }
+    private func publishCarPlayDiscovery(port: UInt16, name: String) {
+        carPlayDiscoveryServices.forEach { $0.stop() }
+        carPlayDiscoveryServices = []
+        for type in ["_carplay._tcp", "_carplay-ctrl._tcp"] {
+            let service = NetService(domain: "local.", type: type, name: name, port: Int32(port))
+            service.publish()
+            carPlayDiscoveryServices.append(service)
+        }
+        log(CWL("已额外广播 _carplay / _carplay-ctrl（端口 {1}）", [String(describing: port)]))
+    }
+
     private func listen(configuration: ReceiverConfiguration, identity: AccessoryIdentity, port: UInt16?, onReady: ((UInt16) -> Void)?) {
         let generation = self.generation
         do {
             let candidate = try NWListener(using: .tcp, on: port.flatMap(NWEndpoint.Port.init(rawValue:)) ?? .any)
             if let airPlayIdentity {
-                let features = CarPlayInfo.features(audio: configuration.audioEnabled)
+                let features = CarPlayDebug.featuresOverride ?? CarPlayInfo.features(audio: configuration.audioEnabled)
                 let txt: [String: String] = ["deviceid": configuration.deviceID,
                     "features": String(format: "0x%x,0x%x", UInt32(truncatingIfNeeded: features), UInt32(truncatingIfNeeded: features >> 32)),
                     "flags": "0x4", "model": "TDSCarKit1,1", "srcvers": "509.11", "protovers": "1.1",
@@ -268,6 +280,9 @@ final class NativeReceiver {
                                 "app": Data("TDSCarKit".utf8), "deviceid": Data(configuration.deviceID.utf8)]))
                             self.discoveryService?.stop(); self.discoveryService = service; service.publish()
                             self.onLog?(CWL("正在通过 {1} 发布 {2}", [String(describing: ReceiverConfiguration.discoveryType), String(describing: configuration.name)]))
+                        }
+                        if CarPlayDebug.advertiseCarPlayServices {
+                            self.publishCarPlayDiscovery(port: actualPort, name: configuration.name)
                         }
                         onReady?(actualPort)
                     }

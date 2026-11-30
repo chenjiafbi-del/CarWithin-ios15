@@ -29,9 +29,9 @@ final class SameDeviceProbe {
         let run = generation
         transport.onData = { [weak self] data in self?.receive(data) }
         do {
-            // Use transport type 2 for a Wi-Fi accessory connection.
-            try transport.start(withIdentifier: configuration.deviceID, transportType: 2)
-            stage(CWL("已创建本机配件端点（传输类型 2），正在建立 iAP2"))
+            // Use transport type 2 for a Wi-Fi accessory connection (overridable on the debug page).
+            try transport.start(withIdentifier: configuration.deviceID, transportType: CarPlayDebug.transportType)
+            stage(CWL("已创建本机配件端点（传输类型 {1}），正在建立 iAP2", [String(describing: CarPlayDebug.transportType)]))
             try transport.send(IAP2Packet.presence)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
                 guard let self, self.active, self.generation == run else { return }
@@ -45,7 +45,7 @@ final class SameDeviceProbe {
                 guard let self, self.active, self.generation == run, !self.requested else { return }
                 self.finish(CWL("会话启动超时（链路={1}，认证={2}，识别={3}）", [String(describing: self.linked), String(describing: self.authenticated), String(describing: self.identified)]))
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + CarPlayDebug.controlTimeout) { [weak self] in
                 guard let self, self.active, self.generation == run, self.expectsLocalControl, !self.controlConnected else { return }
                 self.finish(CWL("未收到 CarPlay 控制连接，请检查 Wi-Fi 名称和密码后重试。兼容信道通常可保持默认值。"))
             }
@@ -62,7 +62,9 @@ final class SameDeviceProbe {
         stage(CWL("CarPlay 控制连接已建立，正在协商会话"))
     }
     private func requestSession(_ configuration: ReceiverConfiguration) throws {
-        let wifi = try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
+        let wifi: AccessoryMessages.WiFi? = CarPlayDebug.omitWiFiGroup ? nil
+            : try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
+        onLog?(String(format: CWL("0x4301 参数：Wi-Fi 组%@"), CarPlayDebug.omitWiFiGroup ? CWL("已省略") : CWL("已携带")))
         try send(AccessoryMessages.startSession(address: configuration.address, port: configuration.port,
             deviceID: configuration.deviceID, wifi: wifi))
     }
@@ -155,3 +157,52 @@ final class SameDeviceProbe {
         }
     }
 }
+
+// MARK: - Debug knobs (iOS 15 CarPlay tracing)
+
+/// Debug knobs used while tracing the iOS 15 "same device CarPlay" startup path.
+/// All values live in UserDefaults so the debug page can change them without a rebuild.
+enum CarPlayDebug {
+    static let transportKey = "cwDebugTransportType"
+    static let omitWiFiKey = "cwDebugOmitWiFiGroup"
+    static let carPlayBonjourKey = "cwDebugCarPlayBonjour"
+    static let timeoutKey = "cwDebugControlTimeout"
+    static let featuresKey = "cwDebugAirPlayFeatures"
+
+    static var transportType: Int {
+        let value = UserDefaults.standard.object(forKey: transportKey) as? Int ?? 2
+        return min(3, max(0, value))
+    }
+
+    static var omitWiFiGroup: Bool {
+        get { UserDefaults.standard.bool(forKey: omitWiFiKey) }
+        set { UserDefaults.standard.set(newValue, forKey: omitWiFiKey) }
+    }
+
+    static var advertiseCarPlayServices: Bool {
+        get { UserDefaults.standard.bool(forKey: carPlayBonjourKey) }
+        set { UserDefaults.standard.set(newValue, forKey: carPlayBonjourKey) }
+    }
+
+    static var controlTimeout: Double {
+        let value = UserDefaults.standard.double(forKey: timeoutKey)
+        return value > 0 ? value : 45
+    }
+
+    static var featuresOverride: UInt64? {
+        guard let text = UserDefaults.standard.string(forKey: featuresKey)?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
+            return nil
+        }
+        let digits = text.lowercased().hasPrefix("0x") ? String(text.dropFirst(2)) : text
+        return UInt64(digits, radix: 16)
+    }
+
+    static func setTransportType(_ value: Int) {
+        UserDefaults.standard.set(min(3, max(0, value)), forKey: transportKey)
+    }
+
+    static func setControlTimeout(_ value: Double) {
+        UserDefaults.standard.set(value, forKey: timeoutKey)
+    }
+}
+
