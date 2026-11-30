@@ -62,8 +62,12 @@ final class SameDeviceProbe {
         stage(CWL("CarPlay 控制连接已建立，正在协商会话"))
     }
     private func requestSession(_ configuration: ReceiverConfiguration) throws {
-        let wifi: AccessoryMessages.WiFi? = CarPlayDebug.omitWiFiGroup ? nil
-            : try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
+        let wifi: AccessoryMessages.WiFi?
+        if CarPlayDebug.omitWiFiGroup {
+            wifi = nil
+        } else {
+            wifi = try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
+        }
         onLog?(String(format: CWL("0x4301 参数：Wi-Fi 组%@"), CarPlayDebug.omitWiFiGroup ? CWL("已省略") : CWL("已携带")))
         try send(AccessoryMessages.startSession(address: configuration.address, port: configuration.port,
             deviceID: configuration.deviceID, wifi: wifi))
