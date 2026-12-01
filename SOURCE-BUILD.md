@@ -13,9 +13,9 @@ xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
 
 用于自己的设备时，在 Xcode 设置自己的开发团队与 Bundle ID 并签名。生成脚本保留本地选择，也可用 `TDS_DEVELOPMENT_TEAM` 与 `TDS_BUNDLE_IDENTIFIER` 配置。源码的开发团队为空，不包含 Apple 签名材料。
 
-源码不包含配件认证身份、私钥或证书。没有身份仍可编译，但实际本机 CarPlay 连接需要有效身份。可把自己的 `certificate.p7b`、`leaf.cer`、`private.x963` 放到 `App/BundledIdentity/` 后重新生成工程，或通过 `Documents/IdentityImport` 导入 Keychain。安装包沿用先前公开 IPA 已有的认证资源；这些资源不包含在源码附件，也不属于代码许可证的授权范围。内置文件可以从安装包提取，不应视为不可导出的秘密。
+本分支（`CarWithin-ios15`）为免安装后手动导入，已把从公开 IPA 提取的配件认证资源 `certificate.p7b`、`leaf.cer`、`private.x963` 放进 `App/BundledIdentity/` 并随工程打包；`Tools/generate_project.py` 会把该目录下的文件复制到 App 根目录，启动时 `AccessoryIdentityStore.loadFromBundle()` 会自动载入并通过 ECDSA 自检，因此 CI 产出的 IPA 开箱即可用。这些资源由上游公开 IPA 提供，不属于代码许可证的授权范围；也可以删掉该目录，改用 `Documents/IdentityImport` 手动导入 Keychain。
 
-English: use the same source revision and bundled resources. Run the commands above for an unsigned arm64 Release build, or configure your own team and bundle identifier for device signing. Accessory credentials and Apple signing material are excluded. The project can compile without credentials, but a working CarPlay session requires a valid accessory identity. Local identity resources can be staged before running the generator; they must not be committed to a public repository.
+English: use the same source revision and bundled resources. Run the commands above for an unsigned arm64 Release build, or configure your own team and bundle identifier for device signing. This fork intentionally commits the accessory identity extracted from the public IPA under `App/BundledIdentity/`; the generator copies it to the app bundle root so `AccessoryIdentityStore.loadFromBundle()` can load it on first launch. Delete that directory and import `certificate.p7b`, `leaf.cer`, `private.x963` through `Documents/IdentityImport` if you prefer a per-device Keychain import.
 
 The combined distribution is AGPL-3.0-only. See `LICENSE`, `THIRD_PARTY_NOTICES.txt`, `LICENSES`, `ThirdParty`, `App/KCP-LICENSE.txt` and `App/ANTBMS-LICENSE.txt`.
 

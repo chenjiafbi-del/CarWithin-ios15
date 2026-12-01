@@ -53,3 +53,14 @@ bash scripts/build-unsigned-ipa.sh
   首次在 Mac 或 CI 上编译时若报某 API 需要 iOS 16，按报错位置补 `if #available(iOS 16.0, *)` 即可。
 - 产出的 IPA 是**未签名**包：必须用 TrollStore、轻松签、Sideloadly 等重签后安装；
   iPad 全屏自动转屏在 iOS 15 上退化为“提示用户手动旋转”，这是系统能力差异，不是 bug。
+
+## 6. 内置 MFi 身份（本 fork）
+
+为省去装机后手动导入，本 fork 把从公开 1.0.5 IPA 提取的 `certificate.p7b`、`leaf.cer`、`private.x963`
+放在 `App/BundledIdentity/` 并写入工程资源（`PBXResourcesBuildPhase`）。构建时它们被复制到 `TDSCarKit.app/`
+根目录，App 启动时 `AccessoryIdentityStore.loadFromBundle()` 会自动载入并做 ECDSA 自检，
+所以本仓库 CI 产出的未签名 IPA 已经是“带 MFi 身份”的版本，不需要再向 IPA 里补文件。
+
+- 只保留一个身份：Keychain 里已有身份时仍优先用 Keychain（`Documents/IdentityImport` 导入的会覆盖内置身份）。
+- 这些认证材料来自上游公开 IPA，不属于 AGPL 源码授权范围；介意公开仓库带私钥的话，删掉 `App/BundledIdentity/`
+  并重新生成工程即可回到“需手动导入”的状态。

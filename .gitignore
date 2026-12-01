@@ -37,3 +37,7 @@ __pycache__/
 # Local analysis artifacts
 analysis/
 reference/
+
+# Bundled MFi identity is committed on purpose for this fork (see SOURCE-BUILD.md)
+!App/BundledIdentity/
+!App/BundledIdentity/**
