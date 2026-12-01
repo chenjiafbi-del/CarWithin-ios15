@@ -30,7 +30,7 @@ final class SameDeviceProbe {
         transport.onData = { [weak self] data in self?.receive(data) }
         do {
             // Use transport type 2 for a Wi-Fi accessory connection (overridable on the debug page).
-            try transport.start(withIdentifier: configuration.deviceID, transportType: CarPlayDebug.transportType)
+            try transport.start(withIdentifier: configuration.deviceID, transportType: UInt(CarPlayDebug.transportType))
             stage(CWL("已创建本机配件端点（传输类型 {1}），正在建立 iAP2", [String(describing: CarPlayDebug.transportType)]))
             try transport.send(IAP2Packet.presence)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
