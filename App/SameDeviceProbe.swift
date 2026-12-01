@@ -18,6 +18,7 @@ final class SameDeviceProbe {
     private var messageBytes = Data()
     private var requested = false
     private var controlConnected = false
+    private var attempts = 0
     private var expectsLocalControl = true
     var onLog: ((String) -> Void)?
     var onFinished: ((String) -> Void)?
@@ -47,14 +48,15 @@ final class SameDeviceProbe {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + CarPlayDebug.controlTimeout) { [weak self] in
                 guard let self, self.active, self.generation == run, self.expectsLocalControl, !self.controlConnected else { return }
-                self.finish(CWL("未收到 CarPlay 控制连接，请检查 Wi-Fi 名称和密码后重试。兼容信道通常可保持默认值。"))
+                let ios = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+                self.finish(CWL("0x4301 已发出，但系统在 \(Int(CarPlayDebug.controlTimeout)) 秒内未回连（iOS \(ios)）。iOS 15 上这是已知的系统链路限制：认证与识别都会通过，回连不会发生，与 Wi-Fi 名称/密码无关。如需确认，请在同一网络抓包看是否有发往 \(configuration.address):\(configuration.port) 的 SYN，不要反复改 Wi-Fi 参数。"))
             }
         } catch { finish(CWL("本机传输失败：{1}", [String(describing: error.localizedDescription)])) }
     }
     func stop() {
         active = false; generation = UUID(); transport.stop(); transport.onData = nil; parser = IAP2Parser()
         identity = nil; configuration = nil; messageBytes = Data(); sequence = 0x10; acknowledgement = 0
-        session = 1; lastPayloadSequence = nil; linked = false; authenticated = false; identified = false; requested = false; controlConnected = false
+        session = 1; lastPayloadSequence = nil; linked = false; authenticated = false; identified = false; requested = false; controlConnected = false; attempts = 0
     }
     func didConnectControl() {
         guard active else { return }
@@ -62,6 +64,8 @@ final class SameDeviceProbe {
         stage(CWL("CarPlay 控制连接已建立，正在协商会话"))
     }
     private func requestSession(_ configuration: ReceiverConfiguration) throws {
+        attempts += 1
+        onLog?(CWL("0x4301 attempt \(attempts) @\(ISO8601DateFormatter().string(from: Date())) port=\(configuration.port) addr=\(configuration.address) transport=\(CarPlayDebug.transportType)"))
         let wifi: AccessoryMessages.WiFi?
         if CarPlayDebug.omitWiFiGroup {
             wifi = nil

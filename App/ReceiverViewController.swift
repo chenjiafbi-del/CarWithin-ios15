@@ -1711,6 +1711,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             return
         }
         if modeControl.selectedSegmentIndex == 1 {
+            if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 16 {
+                log(CWL("当前 iOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)：本机 CarPlay 回连依赖 iOS 16+ 的系统路径。iOS 15 上 MFi、识别、0x4301 全部会通过，但系统不会回连；如需在 iOS 15 出画，请改用浏览器输出。"))
+                statusLabel.text = CWL("iOS 15 无法完成本机回连，可继续用于诊断，出画请选浏览器输出")
+            }
             guard let identity else { return }
             guard let address = localCarPlayAddress else {
                 waitForLocalNetwork(waitingForVehicle: false)
@@ -2538,7 +2542,7 @@ extension ReceiverViewController {
             timeout.isOn = CarPlayDebug.controlTimeout > 60
             timeout.addTarget(self, action: #selector(self.carPlayDebugTimeoutChanged(_:)), for: .valueChanged)
 
-            return [SettingsSection(footer: CWL("用于排查 iOS 15 下 0x4301 发出后不回连 7000 端口的问题。每次修改后请停止并重新启动 CarPlay，再查看日志。"), [
+            return [SettingsSection(footer: CWL("用于排查 0x4301 发出后不回连 7000 端口的问题。已确认：iOS 15 认证、识别、可用通告均通过，但系统不会回连（私有链路缺少本机会话路径）；iOS 16+ 正常。以下开关只用于取证，不改变 iOS 15 结果。"), [
                 .control("传输类型 1（USB 语义）", icon: ("cable.connector", .systemBlue), transport),
                 .control("0x4301 省略 Wi-Fi 组", icon: ("wifi.slash", .systemOrange), omitWiFi),
                 .control("额外广播 _carplay 服务", icon: ("antenna.radiowaves.left.and.right", .systemPurple), carPlayService),
