@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05070b">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>DashCast 接收端</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app">
+  <!-- Picture: WebCodecs draws into the canvas, MSE plays the video element. -->
+  <canvas id="view" class="stage stage-canvas" hidden></canvas>
+  <video id="video" class="stage stage-video" muted playsinline autoplay
+         disablepictureinpicture disableremoteplayback hidden></video>
+
+  <!-- Top bar -->
+  <header id="topbar" class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">D</span>
+      <div class="brand-copy">
+        <strong>DashCast</strong>
+        <span id="subStatus" class="sub-status">正在启动…</span>
+      </div>
+    </div>
+
+    <div id="status" class="status tone-wait" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="statusText">连接中</span>
+    </div>
+
+    <nav class="actions" aria-label="投屏控制">
+      <button id="btnKey" class="btn" type="button" title="请求关键帧">关键帧</button>
+      <button id="btnMute" class="btn" type="button" aria-pressed="false" title="静音">静音</button>
+      <div class="menu-wrap">
+        <button id="btnQuality" class="btn" type="button" aria-haspopup="true"
+                aria-expanded="false" aria-controls="qualityMenu">画质</button>
+        <div id="qualityMenu" class="menu" role="menu" hidden>
+          <div class="menu-head">建议编码档位</div>
+          <button class="menu-item" type="button" role="menuitemradio" aria-checked="true"
+                  data-kbps="0" data-fps="0">自动<small>由 iPhone 决定</small></button>
+          <button class="menu-item" type="button" role="menuitemradio" aria-checked="false"
+                  data-kbps="6000" data-fps="60">高清<small>6 Mbps · 60 fps</small></button>
+          <button class="menu-item" type="button" role="menuitemradio" aria-checked="false"
+                  data-kbps="2500" data-fps="60">均衡<small>2.5 Mbps · 60 fps</small></button>
+          <button class="menu-item" type="button" role="menuitemradio" aria-checked="false"
+                  data-kbps="1200" data-fps="30">流畅<small>1.2 Mbps · 30 fps</small></button>
+          <button class="menu-item" type="button" role="menuitemradio" aria-checked="false"
+                  data-kbps="600" data-fps="30">省流<small>600 kbps · 30 fps</small></button>
+        </div>
+      </div>
+      <button id="btnStats" class="btn" type="button" aria-pressed="false" title="显示统计">统计</button>
+      <button id="btnFull" class="btn" type="button" title="全屏">全屏</button>
+    </nav>
+  </header>
+
+  <!-- Stats overlay -->
+  <section id="stats" class="stats" aria-label="实时统计" hidden>
+    <div class="stats-head">
+      <span>实时统计</span>
+      <span id="statsPath" class="stats-path">—</span>
+    </div>
+    <dl class="stats-grid">
+      <div><dt>FPS</dt><dd id="stFps">—</dd></div>
+      <div><dt>码率</dt><dd id="stKbps">—</dd></div>
+      <div><dt>丢帧</dt><dd id="stDropped">—</dd></div>
+      <div><dt>解码队列</dt><dd id="stQueue">—</dd></div>
+      <div><dt>RTT</dt><dd id="stRtt">—</dd></div>
+      <div><dt>重连</dt><dd id="stRetry">—</dd></div>
+    </dl>
+    <div id="stServer" class="stats-server">服务端：—</div>
+  </section>
+
+  <!-- Center overlay: waiting / ended / error / unsupported / tap-to-play -->
+  <div id="overlay" class="overlay" hidden>
+    <div class="overlay-card">
+      <div id="overlayIcon" class="overlay-icon" aria-hidden="true">◌</div>
+      <h1 id="overlayTitle">等待画面</h1>
+      <p id="overlayText">请确认 iPhone 正在广播。</p>
+      <div class="overlay-actions">
+        <button id="overlayAction" class="btn btn-primary" type="button" hidden>重新连接</button>
+        <button id="btnSound" class="btn" type="button" hidden>开启声音</button>
+      </div>
+      <p class="overlay-hint">iPhone：控制中心 → 屏幕录制 → DashCast<br>画面与 App 音频，不包含其它 App 的系统声音。</p>
+    </div>
+  </div>
+
+  <!-- First-gesture hint for audio (Safari blocks audio before a tap). -->
+  <button id="soundChip" class="sound-chip" type="button" hidden>🔊 点按开启声音</button>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="unsupported" class="overlay" hidden>
+    <div class="overlay-card">
+      <div class="overlay-icon" aria-hidden="true">!</div>
+      <h1>此浏览器不支持投屏播放</h1>
+      <p id="unsupportedText">需要 WebCodecs 或 MediaSource（H.264）。</p>
+      <p class="overlay-hint">请使用 iPadOS / iOS 12 以上的 Safari、macOS Safari 14+、Chrome 94+，<br>
+        或在本机运行 <code>node tools/receiver-node/cli.mjs</code> 预览。</p>
+    </div>
+  </div>
+</div>
+
+<noscript>
+  <div class="overlay"><div class="overlay-card"><h1>需要 JavaScript</h1>
+  <p>请在浏览器设置中启用 JavaScript 后重新打开本页。</p></div></div>
+</noscript>
+
+<!-- ES5-only boot watchdog: a parse error in app.js still explains itself. -->
+<script>
+(function () {
+  window.setTimeout(function () {
+    if (window.__dashcastBooted) { return; }
+    var el = document.getElementById('statusText');
+    if (el) { el.textContent = '脚本未能启动'; }
+    var sub = document.getElementById('subStatus');
+    if (sub) { sub.textContent = '请更新浏览器后重试（需要 ES2017）'; }
+    var pill = document.getElementById('status');
+    if (pill) { pill.className = 'status tone-bad'; }
+  }, 2500);
+}());
+</script>
+<script src="app.js" defer></script>
+</body>
+</html>
