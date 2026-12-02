@@ -86,9 +86,13 @@ public final class DNSSDPublisher: NSObject, NetServiceDelegate {
 
     public func start() {
         guard !stopped else { return }
+        publish(named: advertisement.name)
+    }
+
+    private func publish(named name: String) {
         let service = NetService(domain: DashCastProtocol.serviceDomain,
                                  type: DashCastProtocol.serviceType,
-                                 name: advertisement.name,
+                                 name: name,
                                  port: Int32(advertisement.port))
         service.delegate = self
         service.setTXTRecord(advertisement.txtRecordData())
@@ -118,10 +122,9 @@ public final class DNSSDPublisher: NSObject, NetServiceDelegate {
         if code == NetServiceErrorCode.collision.rawValue || code == -72000 || code == -72004 {
             retries += 1
             if retries <= maximumRetries && !stopped {
-                let suffix = " (\(retries + 1))"
-                sender.name = advertisement.name + suffix
-                sender.setTXTRecord(advertisement.txtRecordData())
-                sender.publish()
+                sender.stop()
+                sender.remove(from: RunLoop.main, forMode: .common)
+                publish(named: advertisement.name + " (\(retries + 1))")
                 return
             }
         }
