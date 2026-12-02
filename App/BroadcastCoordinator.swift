@@ -30,7 +30,7 @@ final class BroadcastCoordinator {
     private let queue = DispatchQueue(label: "com.dashcast.coordinator")
     private var healthTimer: DispatchSourceTimer?
     private var lastFrameAt = Date.distantPast
-    private var lastExtensionPingAt: Date.distantPast
+    private var lastExtensionPingAt: Date = .distantPast
     private var framesSinceTick = 0
     private var frameWatchdogFired = false
     private var extensionWatchdogFired = false
