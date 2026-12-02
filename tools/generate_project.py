@@ -8,6 +8,7 @@ nobody has to hand-edit project.pbxproj.
 import hashlib
 import json
 import pathlib
+import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
 project = root / "DashCast.xcodeproj"
@@ -36,12 +37,11 @@ def add(key, value):
 
 
 def src_ref(relative, filetype):
-    key = f"ref:{relative}"
-    ident = uid(key)
-    if ident not in emitted:
-        emitted.add(ident)
-        add(key, f'isa = PBXFileReference; lastKnownFileType = {filetype}; path = {q(relative)}; sourceTree = "<group>";')
-    return ident
+    # add() memoizes by uid(key), so repeated references reuse one object.
+    return add(
+        f"ref:{relative}",
+        f'isa = PBXFileReference; lastKnownFileType = {filetype}; path = {q(relative)}; sourceTree = "<group>";',
+    )
 
 
 def build_file(relative, filetype, tag):
@@ -201,3 +201,32 @@ ext_ref = f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifie
 
 print("wrote", project / "project.pbxproj")
 print("app sources:", len(app_builds), "extension sources:", len(ext_builds), "resources:", len(app_resources))
+
+# --- self-check: every referenced object id must be defined -----------------
+text = (project / "project.pbxproj").read_text(encoding="utf-8")
+defined = set(re.findall(r"^\s*([0-9A-F]{24}) = \{", text, re.M))
+
+
+def ids_in(field):
+    out = set()
+    for group in re.findall(rf"{field} = \(([^)]*)\)", text):
+        out.update(x.strip() for x in group.split(",") if x.strip())
+    return out
+
+
+referenced = set(re.findall(r"fileRef = ([0-9A-F]{24})", text))
+referenced |= ids_in("files")
+referenced |= ids_in("buildPhases")
+referenced |= ids_in("dependencies")
+referenced |= ids_in("children")
+missing = sorted(r for r in referenced if r not in defined)
+if missing:
+    raise SystemExit(f"pbxproj self-check failed: undefined object ids {missing}")
+if missing:
+    raise SystemExit(f"pbxproj self-check failed: undefined object ids {missing}")
+
+target_count = len(re.findall(r"isa = PBXNativeTarget", text))
+source_files = len(app_builds) + len(ext_builds)
+if target_count != 2 or source_files == 0:
+    raise SystemExit(f"pbxproj self-check failed: targets={target_count} sources={source_files}")
+print("self-check ok: targets", target_count, "compile units", source_files)

@@ -1,0 +1,22 @@
+{
+  "name": "@dashcast/receiver",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DashCast 接收端的配套 Node 工具：mDNS 发现 + 本地静态服务 + 连通性探测",
+  "type": "module",
+  "bin": {
+    "dashcast": "./dashcast.mjs"
+  },
+  "files": [
+    "dashcast.mjs",
+    "mdns.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "license": "MIT"
+}
