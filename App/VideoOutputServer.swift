@@ -115,6 +115,18 @@ final class VideoOutputServer {
     var onAirPlayReady: ((UUID) -> Void)?
 
     private var viewerCount: Int { clients.values.filter { $0.mode != .request }.count }
+
+    /// Number of streams (browser or raw) currently attached; safe to read from the UI thread.
+    private let viewerLock = NSLock()
+    private var viewerSnapshot = 0
+    var attachedViewerCount: Int {
+        viewerLock.lock(); defer { viewerLock.unlock() }
+        return viewerSnapshot
+    }
+
+    /// Fired when a car display asks for the instrument-panel page.
+    var onClusterPageRequest: ((String) -> Void)?
+    private var clusterPageRequests = 0
     private static func nowUs() -> UInt64 { DispatchTime.now().uptimeNanoseconds / 1000 }
 
     func start(port: UInt16, securePort: UInt16? = nil, width: Int, height: Int, fps: Int,
@@ -324,6 +336,14 @@ final class VideoOutputServer {
         switch path {
         case "/", "/index.html":
             sendHTTP(status: "200 OK", contentType: "text/html; charset=utf-8", body: BrowserReceiverPage.html, to: client.connection) { [weak self, weak client] in
+                guard let self, let client else { return }; self.close(client, reason: nil)
+            }
+        case "/cluster", "/cluster.html":
+            // Instrument-panel view: the same player with the phone-only chrome removed,
+            // so a car display can show the picture edge to edge in a wide frame.
+            clusterPageRequests += 1
+            onClusterPageRequest?(client.peer)
+            sendHTTP(status: "200 OK", contentType: "text/html; charset=utf-8", body: BrowserReceiverPage.clusterHTML, to: client.connection) { [weak self, weak client] in
                 guard let self, let client else { return }; self.close(client, reason: nil)
             }
         case "/https-setup", "/carwithin.cer", "/carwithin.crt", "/carwithin.mobileconfig":
@@ -757,6 +777,7 @@ final class VideoOutputServer {
     }
 
     private func report(_ message: String) {
+        viewerLock.lock(); viewerSnapshot = viewerCount; viewerLock.unlock()
         onLog?(message)
         DispatchQueue.main.async { [weak self] in self?.onState?(message) }
     }

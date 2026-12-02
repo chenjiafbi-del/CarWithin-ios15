@@ -62,6 +62,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         return selectedSoundOutput
     }
     private let videoOutputSwitch = UISwitch()
+    private let clusterSwitch = UISwitch()
+    private let clusterStatus = StatusLabel()
+    private let cluster = InstrumentCluster()
+    private var clusterURL: String?
+    private var clusterHealthTask: DispatchSourceTimer?
     private let videoOutputPortField = UITextField()
     private let secureVideoOutputPortField = UITextField()
     private let httpsMode = ChoiceMenu(items: [CWL("本地 IP"), "sslip.io", "DuckDNS"])
@@ -795,6 +800,17 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         receiver.onBrowserDisplay = { [weak self] display, viewerID in self?.browserReportedDisplay(display, viewerID: viewerID) }
         receiver.onBrowserStruggling = { [weak self] peer, reason in self?.browserStruggling(peer: peer, reason: reason) }
+        receiver.onClusterPageRequest = { [weak self] peer in self?.cluster.reportPageRequest(peer: peer) }
+        cluster.onLog = { [weak self] message in self?.log(message) }
+        cluster.onPhaseChange = { [weak self] phase in
+            guard let self else { return }
+            self.clusterStatus.text = phase.title
+            self.clusterStatus.isHidden = phase == .idle
+        }
+        cluster.onRecoveryKeyframe = { [weak self] reason in
+            guard let self, self.running else { return }
+            self.receiver.requestKeyFrame(reason: CWL("仪表端恢复：{1}", [reason]))
+        }
         receiver.onCarUIRequested = { [weak self] in
             guard let self else { return }
             self.log(CWL("在 CarPlay 中点按了 CarWithin 车辆按钮"))
@@ -1133,6 +1149,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         UserDefaults.standard.set(videoOutputSwitch.isOn, forKey: "videoOutputEnabled")
         refreshNetworkSummary()
         refreshVideoOutputSummary()
+        if !videoOutputSwitch.isOn { syncInstrumentCluster() }
         reloadVisibleSettings()
     }
     private var browserAddress: String? {
@@ -1164,6 +1181,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private var localBrowserURL: URL? {
         browserPort.flatMap { URL(string: "http://127.0.0.1:\($0)/") }
+    }
+    /// Address a car display should open for the instrument-panel view.
+    private var clusterAddressURL: String? {
+        browserURL.map { $0 + "/cluster" }
+    }
+    private var localClusterURL: URL? {
+        browserPort.flatMap { URL(string: "http://127.0.0.1:\($0)/cluster") }
     }
     private var secureBrowserURL: String? {
         guard let address = browserAddress, let port = secureBrowserPort, port != browserPort else { return nil }
@@ -1791,6 +1815,47 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         prepareExternalOutput(configuration: config)
         receiver.start(configuration: config, identity: identity)
+        syncInstrumentCluster()
+        startClusterHealthTimer()
+    }
+
+    /// Starts (or refreshes) the instrument-panel endpoint after the receiver is listening, so
+    /// the advertised URL always carries the port the receiver actually bound.
+    private func syncInstrumentCluster() {
+        guard running, clusterSwitch.isOn, outputMode == .browser, videoOutputSwitch.isOn,
+              let port = browserPort, let url = cluster.urlString(port: port) else {
+            cluster.stop()
+            clusterStatus.text = nil
+            clusterURL = nil
+            return
+        }
+        guard url != clusterURL else { return }
+        clusterURL = url
+        cluster.start(port: port, deviceName: nameField.text ?? "CarWithin")
+    }
+
+    @objc private func clusterToggled() {
+        UserDefaults.standard.set(clusterSwitch.isOn, forKey: "instrumentClusterEnabled")
+        syncInstrumentCluster()
+        if clusterSwitch.isOn { startClusterHealthTimer() } else { clusterHealthTask?.cancel(); clusterHealthTask = nil }
+    }
+
+    /// Feeds the panel controller with the live viewer count and re-advertises when the phone's
+    /// Wi-Fi address or the HTTP port changes mid-session.
+    private func startClusterHealthTimer() {
+        clusterHealthTask?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 2, repeating: 2)
+        timer.setEventHandler { [weak self] in
+            guard let self, self.running, self.clusterSwitch.isOn, self.cluster.phase != .idle else { return }
+            self.cluster.reportViewers(self.receiver.attachedViewerCount)
+            guard let port = self.browserPort, let url = self.cluster.urlString(port: port),
+                  url != self.clusterURL else { return }
+            self.clusterURL = url
+            self.cluster.start(port: port, deviceName: self.nameField.text ?? "CarWithin")
+        }
+        clusterHealthTask = timer
+        timer.resume()
     }
 
     private var localCarPlayAddress: String? {
@@ -1896,6 +1961,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         videoSurface.reset(); inlineVideoContainer.isHidden = true
         receiver.onListening = nil; bluetooth.stop(); sameDevice.stop(); controlBrowser.stop(); receiver.stop()
         receiverBrowser.stop()
+        cluster.stop()
+        clusterHealthTask?.cancel(); clusterHealthTask = nil
+        clusterStatus.text = nil
         modeControl.isEnabled = true
         UIApplication.shared.isIdleTimerDisabled = false; setEditing(true)
         modeChanged()
@@ -2295,6 +2363,8 @@ extension ReceiverViewController {
         pictureInPictureTiming.addTarget(self, action: #selector(pictureInPictureTimingChanged), for: .valueChanged)
         keepAliveSwitch.isOn = defaults.object(forKey: "backgroundKeepAlive") as? Bool ?? true
         keepAliveSwitch.addTarget(self, action: #selector(keepAliveChanged), for: .valueChanged)
+        clusterSwitch.isOn = defaults.object(forKey: "instrumentClusterEnabled") as? Bool ?? false
+        clusterSwitch.addTarget(self, action: #selector(clusterToggled), for: .valueChanged)
         let savedOutput = defaults.object(forKey: "headUnitOutputV2") as? Int
         let previousOutput = defaults.object(forKey: "headUnitOutput") as? Int
         let legacyOutput: HeadUnitOutput = defaults.bool(forKey: "carLifeEnabled") ? .carLife : .browser
@@ -3396,8 +3466,23 @@ extension ReceiverViewController {
             }
             UIApplication.shared.open(url)
         })
+        var clusterRows: [SettingsRow] = [
+            .control(CWL("投送到仪表端"), icon: ("rectangle.split.2x1.fill", .systemBlue), clusterSwitch),
+            .note(clusterStatus)
+        ]
+        if clusterSwitch.isOn, running {
+            clusterRows.append(.action(CWL("复制仪表端地址")) { [weak self] in
+                guard let self, let url = self.clusterURL ?? self.clusterAddressURL else {
+                    self?.alert(CWL("请先启动 CarPlay"), CWL("启动后仪表端地址才可用。")); return
+                }
+                UIPasteboard.general.string = url
+                self.log(CWL("已复制仪表端地址：{1}", [url]))
+            })
+        }
+        let clusterSection = SettingsSection(CWL("仪表端"), footer: CWL("开启后，车机或第二块屏幕用浏览器打开该地址，即可显示去掉手机控件的全屏画面。画面与原接收页同源，不占用额外端口。"), clusterRows)
         return [
             browser,
+            clusterSection,
             SettingsSection(CWL("HTTP · 兼容模式"), httpRows),
             SettingsSection(CWL("高级"), footer: CWL("浏览器性能默认自动。低延迟频繁跳帧时会回到兼容模式。"), [
                 .control(CWL("浏览器性能"), icon: ("speedometer", .systemBlue), performanceControl),

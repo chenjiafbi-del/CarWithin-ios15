@@ -32,6 +32,8 @@
 		<string>_airplay._tcp</string>
 		<string>_tds-carkit._tcp</string>
 		<string>_carplay-ctrl._tcp</string>
+		<string>_carkit-cluster._tcp</string>
+		<string>_carplay-cluster._tcp</string>
 		<string>_EasyConn._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>

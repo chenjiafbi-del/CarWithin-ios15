@@ -87,6 +87,9 @@ final class NativeReceiver {
     var onVideo: ((Data, VideoCodec) -> Void)?
     var onAirPlayReady: ((UUID) -> Void)?
     var onVideoOutputState: ((String) -> Void)?
+    var onClusterPageRequest: ((String) -> Void)?
+    /// Current number of attached streams; used by the instrument-panel controller.
+    var attachedViewerCount: Int { videoOutput.attachedViewerCount }
     var onFailure: (() -> Void)?
 
     /// BMS updates are serialized with output startup; CoreGraphics images are
@@ -117,6 +120,9 @@ final class NativeReceiver {
             self.videoOutput.onControl = { [weak self] in self?.press($0) }
             self.videoOutput.onDisplay = { [weak self] display, viewerID in
                 DispatchQueue.main.async { self?.onBrowserDisplay?(display, viewerID) }
+            }
+            self.videoOutput.onClusterPageRequest = { [weak self] peer in
+                DispatchQueue.main.async { [weak self] in self?.onClusterPageRequest?(peer) }
             }
             self.videoOutput.onStruggling = { [weak self] peer, reason in DispatchQueue.main.async { self?.onBrowserStruggling?(peer, reason) } }
             if let target = configuration.zeehoAddress {

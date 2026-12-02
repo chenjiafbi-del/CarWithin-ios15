@@ -30,6 +30,23 @@ enum BrowserReceiverPage {
         }
         return chineseHTML
     }
+
+    /// Instrument-panel view: the same player with the phone-only chrome removed, so a car
+    /// display can show the picture edge to edge. Reusing one page keeps the WebSocket,
+    /// decoder negotiation and reconnect logic identical to the normal viewer.
+    static var clusterHTML: Data {
+        let page = String(decoding: html, as: UTF8.self)
+        let style = """
+        <style>
+        html,body{margin:0;padding:0;overflow:hidden;background:#000;height:100%}
+        body.cluster main{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+        #top,#stats,#startPlayback{display:none!important}
+        #touch{position:fixed;inset:0}
+        </style>
+        """
+        let marked = page.replacingOccurrences(of: "<body>", with: "<body class=\"cluster\">")
+        return Data(marked.replacingOccurrences(of: "</head>", with: style + "</head>").utf8)
+    }
     private static let chineseHTML = Data(#"""
 <!doctype html>
 <html lang="zh-CN">
