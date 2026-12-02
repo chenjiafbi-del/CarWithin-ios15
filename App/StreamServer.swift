@@ -180,8 +180,14 @@ final class StreamServer {
         func readMore() {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { data, _, isComplete, error in
                 if let data, !data.isEmpty { buffer.append(data) }
-                if let request = try? HTTPRequestParser.parse(buffer) {
-                    self.handle(request.request, raw: buffer, connection: connection)
+                do {
+                    if let parsed = try HTTPRequestParser.parse(buffer) {
+                        let leftover = Data(buffer.dropFirst(parsed.consumed))
+                        self.handle(parsed.request, leftover: leftover, connection: connection)
+                        return
+                    }
+                } catch {
+                    connection.cancel()
                     return
                 }
                 if error != nil || isComplete || buffer.count > DashCastProtocol.maxHTTPHeaderBytes {
@@ -199,12 +205,12 @@ final class StreamServer {
         readMore()
     }
 
-    private func handle(_ request: HTTPRequest, raw: Data, connection: NWConnection) {
+    private func handle(_ request: HTTPRequest, leftover: Data, connection: NWConnection) {
         if request.path == "/ws" {
             let client = StreamClient(connection: connection, queue: queue)
             wire(client)
             clients[client.id] = client
-            client.seed(raw)
+            client.upgrade(with: request, leftover: leftover)
             client.start()
             onClientCountChange?(clients.count)
             return

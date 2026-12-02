@@ -54,12 +54,24 @@ final class StreamClient {
         connection.start(queue: queue)
     }
 
-    /// Bytes that arrived together with the upgrade request (usually none).
-    func seed(_ data: Data) {
+    /// Completes the upgrade that `StreamServer` already parsed. Any bytes that
+    /// arrived after the request headers are handed to the frame decoder, so a
+    /// browser that sends its first message immediately is not dropped.
+    func upgrade(with request: HTTPRequest, leftover: Data) {
         queue.async { [weak self] in
-            guard let self, !data.isEmpty else { return }
-            self.handshakeBuffer.append(data)
-            self.consume(Data())
+            guard let self, !self.upgraded else { return }
+            guard let response = WebSocketHandshake.response(for: request) else {
+                self.send(HTTPResponse.text("400 Bad Request", "expected a WebSocket upgrade"))
+                self.connection.cancel()
+                return
+            }
+            self.upgraded = true
+            self.send(response)
+            self.onUpgrade?(self)
+            if !leftover.isEmpty {
+                self.decoder.append(leftover)
+                self.drain()
+            }
         }
     }
 
