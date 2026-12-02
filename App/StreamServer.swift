@@ -63,12 +63,12 @@ final class StreamServer {
         listener.start(queue: queue)
         self.listener = listener
 
-        let advertisement = DNSSDAdvertisement(name: DNSSD.defaultName(deviceName: settings.deviceName),
+        let advertisement = DNSSDAdvertisement(name: DNSSDAdvertisement.defaultName(deviceName: settings.deviceName),
                                               port: settings.port,
                                               resolution: settings.resolution.advertised,
                                               audioEnabled: settings.audioEnabled)
         let publisher = DNSSD.publish(advertisement)
-        publisher.onStateChange = { [weak self] text in
+        publisher.onStateChange = { [weak self] (text: String) in
             self?.onLog?("Bonjour：\(text)", .debug)
         }
         publisher.start()
