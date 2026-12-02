@@ -61,7 +61,7 @@ final class QRCodeView: UIView {
     func update(url: String?) {
         guard let url, url != currentText else { return }
         currentText = url
-        if let url, let image = QRCodeView.makeQRCode(url) {
+        if let image = QRCodeView.makeQRCode(url) {
             imageView.image = image
             imageView.isHidden = false
             promptLabel.text = url

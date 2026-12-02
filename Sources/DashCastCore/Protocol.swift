@@ -356,6 +356,42 @@ public struct HelloMessage: Codable, Equatable {
     }
 }
 
+/// Browser → host handshake, produced by the receiver page's sendHello().
+/// The page introduces its screen and decoder capabilities before the host
+/// streams anything, so the host can pick a matching profile.
+public struct ClientHelloMessage: Codable, Equatable {
+    public struct Screen: Codable, Equatable {
+        public var w: Double
+        public var h: Double
+        public var scale: Double?
+
+        public init(w: Double, h: Double, scale: Double? = nil) {
+            self.w = w
+            self.h = h
+            self.scale = scale
+        }
+    }
+
+    public var type: String
+    public var v: Int
+    public var ua: String?
+    public var screen: Screen
+    public var codec: [String]
+    public var audio: Bool?
+    public var features: [String]?
+
+    public init(v: Int = DashCastProtocol.version, ua: String? = nil, screen: Screen,
+                codec: [String] = [h264], audio: Bool? = nil, features: [String]? = nil) {
+        self.type = hello
+        self.v = v
+        self.ua = ua
+        self.screen = screen
+        self.codec = codec
+        self.audio = audio
+        self.features = features
+    }
+}
+
 public struct ReadyMessage: Codable, Equatable {
     public var type: String
     public var codec: String
@@ -494,6 +530,18 @@ public struct QualityMessage: Codable, Equatable {
         self.type = "quality"
         self.maxKbps = maxKbps
         self.maxFps = maxFps
+    }
+}
+
+/// Browser → host: mute/unmute playback. Host forwards it to the extension so
+/// captured audio stops before it costs any uplink bandwidth.
+public struct AudioControlMessage: Codable, Equatable {
+    public var type: String
+    public var enabled: Bool
+
+    public init(enabled: Bool) {
+        self.type = audio
+        self.enabled = enabled
     }
 }
 

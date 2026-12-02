@@ -130,17 +130,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
             encoder.forceKeyframe()
         case "quality":
             guard let maxKbps = object["maxKbps"] as? Int, let maxFps = object["maxFps"] as? Int else { return }
+            // The page sends 0/0 for "auto": keep the captured settings instead of clamping to 1 Mbps / 10 fps.
             let resolution = settings.resolution
+            let fps = maxFps > 0 ? max(10, min(maxFps, 60)) : settings.frameRate.rawValue
+            let bitrate = maxKbps > 0 ? max(1_000_000, maxKbps * 1000) : settings.bitrate.bitsPerSecond
             let configuration = VideoEncoder.Configuration(width: resolution.width,
                                                            height: resolution.height,
-                                                           fps: max(10, min(maxFps, 60)),
-                                                           bitrate: max(1_000_000, maxKbps * 1000))
+                                                           fps: fps,
+                                                           bitrate: bitrate)
             do {
                 try encoder.configure(configuration)
                 sendStatus("画质已调整：\(configuration.fps) FPS / \(configuration.bitrate / 1000) kbps", level: .info)
             } catch {
                 sendStatus("调整画质失败：\(error.localizedDescription)", level: .warn)
             }
+        case "audio":
+            audio.setEnabled(object["enabled"] as? Bool ?? true)
         case "stop":
             finishBroadcastWithError(NSError(domain: "DashCast", code: 0,
                                              userInfo: [NSLocalizedDescriptionKey: "用户停止了投屏"]))

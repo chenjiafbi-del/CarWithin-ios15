@@ -29,6 +29,7 @@ final class StreamServer {
     var onClientCountChange: ((Int) -> Void)?
     var onKeyframeRequested: (() -> Void)?
     var onQualityRequested: ((QualityMessage) -> Void)?
+    var onAudioToggle: ((Bool) -> Void)?
     var onLog: ((String, LogLevel) -> Void)?
     var onFirstClient: (() -> Void)?
 
@@ -225,23 +226,27 @@ final class StreamServer {
         client.onUpgrade = { [weak self] _ in
             self?.onLog?("浏览器已连接", .info)
         }
-        client.onReady = { [weak self] client, hello in
+        client.onHello = { [weak self] client, hello in
             guard let self else { return }
+            client.sendJSON(ReadyMessage(codec: "h264", audio: self.settings.audioEnabled))
             if let format = self.format { client.sendJSON(format) }
             if let config = self.config { client.sendJSON(config) }
-            client.sendJSON(ReadyMessage(codec: "h264", audio: self.settings.audioEnabled))
             self.onFirstClient?()
-            self.onLog?("接收端就绪：\(hello.name) \(hello.screen.w)×\(hello.screen.h)", .info)
+            self.onLog?("接收端就绪：\(Int(hello.screen.w))×\(Int(hello.screen.h)) @\(hello.screen.scale ?? 1)x", .info)
             self.requestKeyframe()
+        }
+        client.onQuality = { [weak self] _, quality in
+            self?.onQualityRequested?(quality)
+        }
+        client.onAudioToggle = { [weak self] _, enabled in
+            self?.onAudioToggle?(enabled)
         }
         client.onControl = { [weak self] _, type in
             switch type {
             case "keyframe":
                 self?.requestKeyframe()
-            case "quality":
-                self?.onLog?("接收端请求调整画质", .debug)
             default:
-                break
+                self?.onLog?("接收端消息：\(type)", .debug)
             }
         }
         client.onClose = { [weak self] client in

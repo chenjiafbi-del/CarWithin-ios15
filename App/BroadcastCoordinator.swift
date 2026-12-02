@@ -97,6 +97,12 @@ final class BroadcastCoordinator {
         store.log("画质已切换：上限 \(fps) FPS / \(kbps) Mbps", level: .info)
     }
 
+    /// The receiver unmuted: the extension must resume sending audio.
+    func setAudioEnabled(_ enabled: Bool) {
+        relay.sendJSON(AudioControlMessage(enabled: enabled))
+        store.log(enabled ? "接收端已开启声音" : "接收端已静音", level: .debug)
+    }
+
     private var isFailed: Bool {
         if case .failed = phase { return true }
         return false
@@ -167,6 +173,10 @@ final class BroadcastCoordinator {
 
         stream.onQualityRequested = { [weak self] quality in
             self?.apply(quality)
+        }
+
+        stream.onAudioToggle = { [weak self] enabled in
+            self?.setAudioEnabled(enabled)
         }
 
         stream.onLog = { [weak self] text, level in

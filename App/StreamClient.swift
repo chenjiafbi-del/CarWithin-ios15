@@ -19,7 +19,7 @@ final class StreamClient {
     private var pending = Data()
     private(set) var upgraded = false
     private(set) var ready = false
-    private(set) var hello: HelloMessage?
+    private(set) var hello: ClientHelloMessage?
     private(set) var droppedFrames = 0
     private(set) var framesSent = 0
     private(set) var bytesSent = 0
@@ -28,7 +28,9 @@ final class StreamClient {
 
     /// Reported once per connection so the coordinator can log "browser joined".
     var onUpgrade: ((StreamClient) -> Void)?
-    var onReady: ((StreamClient, HelloMessage) -> Void)?
+    var onHello: ((StreamClient, ClientHelloMessage) -> Void)?
+    var onQuality: ((StreamClient, QualityMessage) -> Void)?
+    var onAudioToggle: ((StreamClient, Bool) -> Void)?
     var onControl: ((StreamClient, String) -> Void)?
     var onClose: ((StreamClient) -> Void)?
     var onLatency: ((StreamClient, TimeInterval) -> Void)?
@@ -165,19 +167,29 @@ final class StreamClient {
         let decoder = JSONDecoder()
         guard let probe = try? decoder.decode(TypeProbe.self, from: payload) else { return }
         switch probe.type {
-        case "ready":
-            guard let hello = try? decoder.decode(HelloMessage.self, from: payload) else {
-                close(code: 1008, reason: "bad ready")
+        case "hello":
+            guard let hello = try? decoder.decode(ClientHelloMessage.self, from: payload) else {
+                close(code: 1008, reason: "bad hello")
                 return
             }
             ready = true
             self.hello = hello
-            onReady?(self, hello)
+            onHello?(self, hello)
         case "ping":
             if let ping = try? decoder.decode(PingMessage.self, from: payload) {
                 sendJSON(PongMessage(t: ping.t))
             }
-        case "bye":
+        case "pong":
+            break
+        case "quality":
+            if let quality = try? decoder.decode(QualityMessage.self, from: payload) {
+                onQuality?(self, quality)
+            }
+        case "audio":
+            if let toggle = try? decoder.decode(AudioControlMessage.self, from: payload) {
+                onAudioToggle?(self, toggle.enabled)
+            }
+        case "bye", "end":
             close(code: 1000, reason: "bye")
         default:
             onControl?(self, probe.type)
