@@ -1,4 +1,4 @@
-//
+﻿//
 //  RelayClient.swift
 //  DashCastExtension
 //
@@ -9,8 +9,6 @@
 import Foundation
 import Network
 import Security
-import DashCastCore
-
 final class RelayClient {
     private let queue = DispatchQueue(label: "com.dashcast.ext.relay")
     private let port: UInt16

@@ -1,4 +1,4 @@
-//
+﻿//
 //  RootViewController.swift
 //  DashCast
 //
@@ -7,8 +7,6 @@
 //  screenshot when something goes wrong.
 //
 import UIKit
-import DashCastCore
-
 final class RootViewController: UIViewController, UITextFieldDelegate {
     private let settings = Settings.shared
     private let store = StatusStore()
@@ -42,13 +40,13 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         super.viewDidLoad()
         title = "DashCast"
         view.backgroundColor = .systemBackground
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "清除日志", style: .plain,
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "娓呴櫎鏃ュ織", style: .plain,
                                                             target: self, action: #selector(clearLog))
         buildUI()
         bindSettings()
         bindStore()
         refreshNetworkState()
-        store.setStatus("准备就绪，点击下方按钮开始", level: .info)
+        store.setStatus("鍑嗗灏辩华锛岀偣鍑讳笅鏂规寜閽紑濮?, level: .info)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -98,7 +96,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         urlLabel.font = .monospacedSystemFont(ofSize: 15, weight: .medium)
         urlLabel.numberOfLines = 0
         urlLabel.lineBreakMode = .byCharWrapping
-        copyButton.setTitle("复制", for: .normal)
+        copyButton.setTitle("澶嶅埗", for: .normal)
         copyButton.addTarget(self, action: #selector(copyURL), for: .touchUpInside)
         copyButton.setContentHuggingPriority(.required, for: .horizontal)
         contentView.addArrangedSubview(urlRow)
@@ -121,28 +119,28 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         contentView.addArrangedSubview(hintLabel)
 
         // Settings
-        contentView.addArrangedSubview(sectionTitle("画质"))
-        contentView.addArrangedSubview(labelledControl("分辨率", resolutionControl))
-        contentView.addArrangedSubview(labelledControl("帧率", fpsControl))
-        contentView.addArrangedSubview(labelledControl("码率", bitrateControl))
-        contentView.addArrangedSubview(labelledSwitch("传输系统声音", audioSwitch))
-        contentView.addArrangedSubview(labelledSwitch("采集麦克风", micSwitch))
+        contentView.addArrangedSubview(sectionTitle("鐢昏川"))
+        contentView.addArrangedSubview(labelledControl("鍒嗚鲸鐜?, resolutionControl))
+        contentView.addArrangedSubview(labelledControl("甯х巼", fpsControl))
+        contentView.addArrangedSubview(labelledControl("鐮佺巼", bitrateControl))
+        contentView.addArrangedSubview(labelledSwitch("浼犺緭绯荤粺澹伴煶", audioSwitch))
+        contentView.addArrangedSubview(labelledSwitch("閲囬泦楹﹀厠椋?, micSwitch))
 
         nameField.borderStyle = .roundedRect
         nameField.autocapitalizationType = .none
         nameField.autocorrectionType = .no
         nameField.returnKeyType = .done
         nameField.delegate = self
-        contentView.addArrangedSubview(sectionTitle("设备名称"))
+        contentView.addArrangedSubview(sectionTitle("璁惧鍚嶇О"))
         contentView.addArrangedSubview(nameField)
 
         // Stats + log
         statsLabel.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         statsLabel.textColor = .secondaryLabel
-        statsLabel.text = "等待数据"
+        statsLabel.text = "绛夊緟鏁版嵁"
         contentView.addArrangedSubview(statsLabel)
 
-        contentView.addArrangedSubview(sectionTitle("日志"))
+        contentView.addArrangedSubview(sectionTitle("鏃ュ織"))
         logView.isEditable = false
         logView.isSelectable = true
         logView.isScrollEnabled = false
@@ -217,7 +215,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         settings.deviceName = nameField.text ?? ""
         settings.synchronizeShared()
         if isRunning {
-            store.log("设置已保存；扩展会在下次开始广播时生效", level: .info)
+            store.log("璁剧疆宸蹭繚瀛橈紱鎵╁睍浼氬湪涓嬫寮€濮嬪箍鎾椂鐢熸晥", level: .info)
         }
     }
 
@@ -238,9 +236,9 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
 
     private func statusText(_ text: String, level: LogLevel) -> String {
         switch level {
-        case .error: return "● " + text
-        case .warning: return "● " + text
-        case .info: return "● " + text
+        case .error: return "鈼?" + text
+        case .warning: return "鈼?" + text
+        case .info: return "鈼?" + text
         case .debug: return text
         }
     }
@@ -282,7 +280,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         }
         coordinator.metrics = { [weak self] fps, _ in
             DispatchQueue.main.async {
-                self?.statsLabel.text = String(format: "接收帧率 %.1f fps", fps)
+                self?.statsLabel.text = String(format: "鎺ユ敹甯х巼 %.1f fps", fps)
             }
         }
         do {
@@ -291,12 +289,12 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
             isRunning = true
             UIApplication.shared.isIdleTimerDisabled = true
             updatePrimaryButton()
-            hintLabel.text = "保持此页面在前台。开始投屏：下拉控制中心 → 长按「屏幕录制」→ 选择 DashCast → 开始广播。"
+            hintLabel.text = "淇濇寔姝ら〉闈㈠湪鍓嶅彴銆傚紑濮嬫姇灞忥細涓嬫媺鎺у埗涓績 鈫?闀挎寜銆屽睆骞曞綍鍒躲€嶁啋 閫夋嫨 DashCast 鈫?寮€濮嬪箍鎾€?
         } catch {
             coordinator.stop()
             self.coordinator = nil
-            store.log("启动失败：\(error.localizedDescription)", level: .error)
-            store.setStatus("启动失败：\(error.localizedDescription)", level: .error)
+            store.log("鍚姩澶辫触锛歕(error.localizedDescription)", level: .error)
+            store.setStatus("鍚姩澶辫触锛歕(error.localizedDescription)", level: .error)
         }
     }
 
@@ -309,21 +307,21 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
     }
 
     private func updatePrimaryButton() {
-        primaryButton.setTitle(isRunning ? "停止接收" : "开始接收", for: .normal)
+        primaryButton.setTitle(isRunning ? "鍋滄鎺ユ敹" : "寮€濮嬫帴鏀?, for: .normal)
         primaryButton.backgroundColor = isRunning ? .systemRed : .systemBlue
         primaryButton.setTitleColor(.white, for: .normal)
-        primaryButton.accessibilityLabel = isRunning ? "停止接收" : "开始接收"
+        primaryButton.accessibilityLabel = isRunning ? "鍋滄鎺ユ敹" : "寮€濮嬫帴鏀?
     }
 
     private func handle(_ phase: BroadcastPhase) {
         DispatchQueue.main.async {
             switch phase {
             case .idle:
-                self.statsLabel.text = "等待数据"
+                self.statsLabel.text = "绛夊緟鏁版嵁"
             case .starting, .waitingForExtension:
-                self.statsLabel.text = "等待扩展连接"
+                self.statsLabel.text = "绛夊緟鎵╁睍杩炴帴"
             case .live:
-                self.statsLabel.text = "已出画，等待统计数据"
+                self.statsLabel.text = "宸插嚭鐢伙紝绛夊緟缁熻鏁版嵁"
             case let .failed(text):
                 self.store.setStatus(text, level: .error)
             }
@@ -333,8 +331,8 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
     @objc private func copyURL() {
         guard let text = urlLabel.text, !text.isEmpty else { return }
         UIPasteboard.general.string = text
-        let alert = UIAlertController(title: "已复制", message: text, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "好", style: .default))
+        let alert = UIAlertController(title: "宸插鍒?, message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "濂?, style: .default))
         present(alert, animated: true)
     }
 
@@ -346,7 +344,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
             urlLabel.text = url
             qrView.update(url: url)
         } else {
-            urlLabel.text = "尚未连接 Wi-Fi"
+            urlLabel.text = "灏氭湭杩炴帴 Wi-Fi"
             qrView.update(url: nil)
         }
     }

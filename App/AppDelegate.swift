@@ -1,12 +1,10 @@
-//
+﻿//
 //  AppDelegate.swift
 //  DashCast
 //
 //  Classic app lifecycle (no scene manifest): one window, one root controller.
 //
 import UIKit
-import DashCastCore
-
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?

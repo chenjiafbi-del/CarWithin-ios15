@@ -1,4 +1,4 @@
-//
+﻿//
 //  StreamClient.swift
 //  DashCast
 //
@@ -9,8 +9,6 @@
 //
 import Foundation
 import Network
-import DashCastCore
-
 final class StreamClient {
     let id: UUID
     let connection: NWConnection
