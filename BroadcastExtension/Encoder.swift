@@ -84,7 +84,7 @@ final class VideoEncoder {
         var frameProperties: [String: Any]?
         if wantKeyframe {
             wantKeyframe = false
-            frameProperties = [kVTCompressionPropertyKey_ForceKeyFrame as String: true]
+            frameProperties = [kVTEncodeFrameOptionKey_ForceKeyFrame as String: true]
         }
         let status = VTCompressionSessionEncodeFrame(session,
                                                     imageBuffer: pixelBuffer,
