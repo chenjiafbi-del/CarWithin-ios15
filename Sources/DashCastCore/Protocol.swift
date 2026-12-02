@@ -381,8 +381,8 @@ public struct ClientHelloMessage: Codable, Equatable {
     public var features: [String]?
 
     public init(v: Int = DashCastProtocol.version, ua: String? = nil, screen: Screen,
-                codec: [String] = [h264], audio: Bool? = nil, features: [String]? = nil) {
-        self.type = hello
+                codec: [String] = ["h264"], audio: Bool? = nil, features: [String]? = nil) {
+        self.type = "hello"
         self.v = v
         self.ua = ua
         self.screen = screen
@@ -540,7 +540,7 @@ public struct AudioControlMessage: Codable, Equatable {
     public var enabled: Bool
 
     public init(enabled: Bool) {
-        self.type = audio
+        self.type = "audio"
         self.enabled = enabled
     }
 }
