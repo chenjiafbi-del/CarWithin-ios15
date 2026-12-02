@@ -1,11 +1,11 @@
-﻿//
+//
 //  BroadcastCoordinator.swift
 //  DashCast
 //
 //  The glue between three moving parts:
-//    * BroadcastExtension (a separate process) 鈫?loopback relay WebSocket
-//    * this app 鈫?LAN WebSocket fan-out (StreamServer)
-//    * the UI 鈫?StatusStore
+//    * BroadcastExtension (a separate process) → loopback relay WebSocket
+//    * this app → LAN WebSocket fan-out (StreamServer)
+//    * the UI → StatusStore
 //
 //  It also owns the health timers: "extension never showed up", "media stopped
 //  arriving", "browser never connected". Each one turns into a user-visible
@@ -13,6 +13,7 @@
 //
 import Foundation
 import UIKit
+
 public enum BroadcastPhase: Equatable {
     case idle
     case starting
@@ -55,13 +56,13 @@ final class BroadcastCoordinator {
     func start() throws {
         guard phase == .idle || isFailed else { return }
         setPhase(.starting)
-        store.setStatus("姝ｅ湪鍚姩灞€鍩熺綉鎺ユ敹椤碘€?, level: .info)
+        store.setStatus("正在启动局域网接收页…", level: .info)
         try stream.start()
         do {
             try relay.start()
         } catch {
             stream.stop()
-            fail("鍥炵幆涓户鍚姩澶辫触锛歕(error.localizedDescription)")
+            fail("回环中继启动失败：\(error.localizedDescription)")
             throw error
         }
         lastFrameAt = .distantPast
@@ -71,7 +72,7 @@ final class BroadcastCoordinator {
         extensionWatchdogFired = false
         startHealthTimer()
         setPhase(.waitingForExtension)
-        store.setStatus("绛夊緟鎶曞睆鎵╁睍杩炴帴锛堝湪鎺у埗涓績闀挎寜褰曞睆 鈫?DashCast锛?, level: .info)
+        store.setStatus("等待投屏扩展连接（在控制中心长按录屏 → DashCast）", level: .info)
     }
 
     func stop() {
@@ -82,7 +83,7 @@ final class BroadcastCoordinator {
         format = nil
         config = nil
         setPhase(.idle)
-        store.setStatus("宸插仠姝?, level: .info)
+        store.setStatus("已停止", level: .info)
     }
 
     func requestKeyframe() {
@@ -93,7 +94,7 @@ final class BroadcastCoordinator {
         relay.sendJSON(quality)
         let kbps = quality.maxKbps / 1000
         let fps = quality.maxFps
-        store.log("鐢昏川宸插垏鎹細涓婇檺 \(fps) FPS / \(kbps) Mbps", level: .info)
+        store.log("画质已切换：上限 \(fps) FPS / \(kbps) Mbps", level: .info)
     }
 
     private var isFailed: Bool {
@@ -128,7 +129,7 @@ final class BroadcastCoordinator {
             }
             if self.phase != .live {
                 self.setPhase(.live)
-                self.store.setStatus("鎶曞睆涓?, level: .info)
+                self.store.setStatus("投屏中", level: .info)
             }
             self.stream.broadcast(frame)
         }
@@ -142,11 +143,11 @@ final class BroadcastCoordinator {
             if connected {
                 self.lastExtensionPingAt = Date()
                 self.extensionWatchdogFired = false
-                self.store.log("鎶曞睆鎵╁睍宸茶繛鎺?, level: .debug)
+                self.store.log("投屏扩展已连接", level: .debug)
                 self.setPhase(.waitingForExtension)
-                self.store.setStatus("鎵╁睍宸茶繛鎺ワ紝绛夊緟绯荤粺寮€濮嬮噰闆嗏€?, level: .info)
+                self.store.setStatus("扩展已连接，等待系统开始采集…", level: .info)
             } else if self.phase == .live || self.phase == .waitingForExtension {
-                self.store.setStatus("鎶曞睆鎵╁睍宸叉柇寮€", level: .warning)
+                self.store.setStatus("投屏扩展已断开", level: .warning)
                 self.setPhase(.waitingForExtension)
             }
         }
@@ -155,7 +156,7 @@ final class BroadcastCoordinator {
             guard let self else { return }
             DispatchQueue.main.async {
                 if count > 0 {
-                    self.store.log("宸茶繛鎺?\(count) 涓祻瑙堝櫒鎺ユ敹绔?, level: .debug)
+                    self.store.log("已连接 \(count) 个浏览器接收端", level: .debug)
                 }
             }
         }
@@ -185,7 +186,7 @@ final class BroadcastCoordinator {
                 self.format = format
                 stream.setFormat(format)
                 DispatchQueue.main.async {
-                    self.store.log("缂栫爜鍙傛暟锛歕(format.w)脳\(format.h) @ \(format.fps) FPS 路 \(format.bitrate / 1000) kbps", level: .info)
+                    self.store.log("编码参数：\(format.w)×\(format.h) @ \(format.fps) FPS · \(format.bitrate / 1000) kbps", level: .info)
                 }
             }
         case "config":
@@ -196,14 +197,14 @@ final class BroadcastCoordinator {
         case "status":
             if let status = try? decoder.decode(StatusMessage.self, from: data) {
                 DispatchQueue.main.async {
-                    self.store.log("鎵╁睍锛歕(status.text)", level: status.levelValue == .error ? .error : .info)
+                    self.store.log("扩展：\(status.text)", level: status.levelValue == .error ? .error : .info)
                 }
                 stream.sendStatus(status)
                 if status.levelValue == .error { fail(status.text) }
             }
         case "bye":
-            let reason = (try? decoder.decode(EndMessage.self, from: data))?.reason ?? "鎵╁睍宸茬粨鏉?
-            DispatchQueue.main.async { self.store.setStatus("鎶曞睆宸茬粨鏉燂細\(reason)", level: .warning) }
+            let reason = (try? decoder.decode(EndMessage.self, from: data))?.reason ?? "扩展已结束"
+            DispatchQueue.main.async { self.store.setStatus("投屏已结束：\(reason)", level: .warning) }
             stream.sendEnd(reason: reason)
             stop()
         default:
@@ -236,14 +237,14 @@ final class BroadcastCoordinator {
             if now.timeIntervalSince(lastExtensionPingAt) > 10 && !extensionWatchdogFired {
                 extensionWatchdogFired = true
                 DispatchQueue.main.async {
-                    self.store.setStatus("10 绉掑唴娌℃湁鏀跺埌鎵╁睍杩炴帴銆傝鍦ㄦ帶鍒朵腑蹇冮暱鎸夈€屽睆骞曞綍鍒躲€嶏紝閫夋嫨 DashCast 鍚庡紑濮嬪箍鎾€?, level: .warning)
+                    self.store.setStatus("10 秒内没有收到扩展连接。请在控制中心长按「屏幕录制」，选择 DashCast 后开始广播。", level: .warning)
                 }
             }
         case .live:
             if now.timeIntervalSince(lastFrameAt) > 3 && !frameWatchdogFired {
                 frameWatchdogFired = true
                 DispatchQueue.main.async {
-                    self.store.setStatus("鐢婚潰宸插仠姝㈡洿鏂帮紝璇峰湪鎺у埗涓績閲嶆柊寮€濮嬪箍鎾?, level: .warning)
+                    self.store.setStatus("画面已停止更新，请在控制中心重新开始广播", level: .warning)
                 }
             }
         default:

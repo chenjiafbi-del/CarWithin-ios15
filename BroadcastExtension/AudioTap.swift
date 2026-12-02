@@ -1,15 +1,16 @@
-﻿//
+//
 //  AudioTap.swift
 //  DashCastExtension
 //
 //  Converts whatever PCM ReplayKit hands us into the protocol's canonical
 //  pcm-s16le / 48 kHz / mono stream. Only microphone audio reaches a third-party
 //  broadcast extension (iOS does not expose other apps' output to extensions),
-//  which is why the UI labels this as "楹﹀厠椋?.
+//  which is why the UI labels this as "麦克风".
 //
 import Foundation
 import AVFoundation
 import CoreMedia
+
 final class AudioTap {
     var onFrame: ((MediaFrame) -> Void)?
     var onError: ((String) -> Void)?
@@ -69,7 +70,7 @@ final class AudioTap {
             return input
         }
         if let error {
-            onError?("闊抽閲嶉噰鏍峰け璐ワ細\(error.localizedDescription)")
+            onError?("音频重采样失败：\(error.localizedDescription)")
             return
         }
         guard output.frameLength > 0, let channel = output.int16ChannelData?[0] else { return }

@@ -1,4 +1,4 @@
-﻿//
+//
 //  StreamServer.swift
 //  DashCast
 //
@@ -9,6 +9,7 @@
 //
 import Foundation
 import Network
+
 final class StreamServer {
     private let queue = DispatchQueue(label: "com.dashcast.stream")
     private let settings: Settings
@@ -48,10 +49,10 @@ final class StreamServer {
             guard let self else { return }
             switch state {
             case .ready:
-                self.onLog?("灞€鍩熺綉鎺ユ敹椤靛凡灏辩华锛歨ttp://\(self.settings.deviceName):\(self.settings.port)/", .info)
+                self.onLog?("局域网接收页已就绪：http://\(self.settings.deviceName):\(self.settings.port)/", .info)
             case let .failed(error):
-                self.lastError = "绔彛 \(self.settings.port) 鐩戝惉澶辫触锛歕(error.localizedDescription)"
-                self.onLog?(self.lastError ?? "鐩戝惉澶辫触", .error)
+                self.lastError = "端口 \(self.settings.port) 监听失败：\(error.localizedDescription)"
+                self.onLog?(self.lastError ?? "监听失败", .error)
             default:
                 break
             }
@@ -68,7 +69,7 @@ final class StreamServer {
                                               audioEnabled: settings.audioEnabled)
         let publisher = DNSSD.publish(advertisement)
         publisher.onStateChange = { [weak self] text in
-            self?.onLog?("Bonjour锛歕(text)", .debug)
+            self?.onLog?("Bonjour：\(text)", .debug)
         }
         publisher.start()
         self.publisher = publisher
@@ -216,7 +217,7 @@ final class StreamServer {
 
     private func wire(_ client: StreamClient) {
         client.onUpgrade = { [weak self] _ in
-            self?.onLog?("娴忚鍣ㄥ凡杩炴帴", .info)
+            self?.onLog?("浏览器已连接", .info)
         }
         client.onReady = { [weak self] client, hello in
             guard let self else { return }
@@ -224,7 +225,7 @@ final class StreamServer {
             if let config = self.config { client.sendJSON(config) }
             client.sendJSON(ReadyMessage(codec: "h264", audio: self.settings.audioEnabled))
             self.onFirstClient?()
-            self.onLog?("鎺ユ敹绔氨缁細\(hello.name) \(hello.screen.w)脳\(hello.screen.h)", .info)
+            self.onLog?("接收端就绪：\(hello.name) \(hello.screen.w)×\(hello.screen.h)", .info)
             self.requestKeyframe()
         }
         client.onControl = { [weak self] _, type in
@@ -232,7 +233,7 @@ final class StreamServer {
             case "keyframe":
                 self?.requestKeyframe()
             case "quality":
-                self?.onLog?("鎺ユ敹绔姹傝皟鏁寸敾璐?, .debug)
+                self?.onLog?("接收端请求调整画质", .debug)
             default:
                 break
             }
@@ -241,7 +242,7 @@ final class StreamServer {
             guard let self else { return }
             self.clients.removeValue(forKey: client.id)
             self.onClientCountChange?(self.clients.count)
-            self.onLog?("娴忚鍣ㄥ凡鏂紑锛堝墿浣?\(self.clients.count) 鍙帮級", .info)
+            self.onLog?("浏览器已断开（剩余 \(self.clients.count) 台）", .info)
         }
     }
 

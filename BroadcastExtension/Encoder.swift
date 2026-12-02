@@ -1,4 +1,4 @@
-﻿//
+//
 //  Encoder.swift
 //  DashCastExtension
 //
@@ -9,6 +9,7 @@
 import Foundation
 import VideoToolbox
 import CoreMedia
+
 final class VideoEncoder {
     struct Configuration {
         var width: Int32
@@ -93,7 +94,7 @@ final class VideoEncoder {
                                                     sourceFrameRefcon: nil,
                                                     infoFlagsOut: nil)
         if status != noErr {
-            onError?("缂栫爜澶辫触锛歕(status)")
+            onError?("编码失败：\(status)")
         }
     }
 

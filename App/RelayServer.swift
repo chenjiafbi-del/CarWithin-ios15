@@ -1,4 +1,4 @@
-﻿//
+//
 //  RelayServer.swift
 //  DashCast
 //
@@ -12,6 +12,7 @@
 //
 import Foundation
 import Network
+
 final class RelayServer {
     private let queue = DispatchQueue(label: "com.dashcast.relay")
     private let port: UInt16
@@ -50,7 +51,7 @@ final class RelayServer {
                 guard let self else { return }
                 if case let .failed(error) = state {
                     self.onExtensionConnected?(false)
-                    self.lastError = "鐩戝惉澶辫触: \(error)"
+                    self.lastError = "监听失败: \(error)"
                 }
             }
         }
@@ -107,7 +108,7 @@ final class RelayServer {
         connection?.receive(minimumIncompleteLength: 1, maximumLength: 128 * 1024) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             if let error {
-                self.lastError = "鎺ユ敹澶辫触: \(error)"
+                self.lastError = "接收失败: \(error)"
                 self.onExtensionConnected?(false)
                 return
             }
@@ -172,14 +173,14 @@ final class RelayServer {
                 }
             }
         } catch {
-            lastError = "甯цВ鏋愬け璐? \(error)"
+            lastError = "帧解析失败: \(error)"
             connection?.cancel()
         }
     }
 
     private func send(_ data: Data) {
         connection?.send(content: data, completion: .contentProcessed { [weak self] error in
-            if let error { self?.lastError = "鍙戦€佸け璐? \(error)" }
+            if let error { self?.lastError = "发送失败: \(error)" }
         })
     }
 

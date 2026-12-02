@@ -1,4 +1,4 @@
-﻿//
+//
 //  SampleHandler.swift
 //  DashCastExtension
 //
@@ -9,6 +9,7 @@
 import ReplayKit
 import CoreMedia
 import AVFoundation
+
 final class SampleHandler: RPBroadcastSampleHandler {
     private let settings = Settings.shared
     private let relay = RelayClient(port: Settings.shared.relayPort)
@@ -48,7 +49,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         do {
             try encoder.configure(configuration)
         } catch {
-            sendStatus("缂栫爜鍣ㄥ垵濮嬪寲澶辫触锛歕(error.localizedDescription)", level: .error)
+            sendStatus("编码器初始化失败：\(error.localizedDescription)", level: .error)
             return
         }
 
@@ -65,7 +66,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         relay.onConnected = { [weak self] in
             guard let self else { return }
-            self.sendStatus("鎶曞睆鎵╁睍宸茶繛涓婂涓诲簲鐢?, level: .info)
+            self.sendStatus("投屏扩展已连上宿主应用", level: .info)
             self.encoder.forceKeyframe()
         }
         relay.onDisconnected = { [weak self] in
@@ -74,7 +75,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         relay.start()
 
         if !(settings.audioEnabled && settings.micEnabled) {
-            sendStatus("楹﹀厠椋庨噰闆嗘湭寮€鍚紙浠呰棰戯級", level: .info)
+            sendStatus("麦克风采集未开启（仅视频）", level: .info)
         }
     }
 
@@ -99,12 +100,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastPaused() {
         super.broadcastPaused()
-        sendStatus("鎶曞睆宸叉殏鍋?, level: .warn)
+        sendStatus("投屏已暂停", level: .warn)
     }
 
     override func broadcastResumed() {
         super.broadcastResumed()
-        sendStatus("鎶曞睆宸茬户缁?, level: .info)
+        sendStatus("投屏已继续", level: .info)
         encoder.forceKeyframe()
     }
 
@@ -112,13 +113,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
         super.broadcastFinished()
         guard started else { return }
         started = false
-        relay.sendJSON(EndMessage(reason: "鎵╁睍宸茬粨鏉?))
+        relay.sendJSON(EndMessage(reason: "扩展已结束"))
         encoder.invalidate()
         audio.reset()
         relay.stop()
     }
 
-    // MARK: - Host 鈫?extension messages
+    // MARK: - Host → extension messages
 
     private func handleControl(_ text: String) {
         guard let data = text.data(using: .utf8),
@@ -136,13 +137,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                                                            bitrate: max(1_000_000, maxKbps * 1000))
             do {
                 try encoder.configure(configuration)
-                sendStatus("鐢昏川宸茶皟鏁达細\(configuration.fps) FPS / \(configuration.bitrate / 1000) kbps", level: .info)
+                sendStatus("画质已调整：\(configuration.fps) FPS / \(configuration.bitrate / 1000) kbps", level: .info)
             } catch {
-                sendStatus("璋冩暣鐢昏川澶辫触锛歕(error.localizedDescription)", level: .warn)
+                sendStatus("调整画质失败：\(error.localizedDescription)", level: .warn)
             }
         case "stop":
             finishBroadcastWithError(NSError(domain: "DashCast", code: 0,
-                                             userInfo: [NSLocalizedDescriptionKey: "鐢ㄦ埛鍋滄浜嗘姇灞?]))
+                                             userInfo: [NSLocalizedDescriptionKey: "用户停止了投屏"]))
         default:
             break
         }
