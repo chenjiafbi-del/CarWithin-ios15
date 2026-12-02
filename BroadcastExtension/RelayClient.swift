@@ -14,7 +14,7 @@ final class RelayClient {
     private let queue = DispatchQueue(label: "com.dashcast.ext.relay")
     private let port: UInt16
     private var connection: NWConnection?
-    private var decoder = WebSocketFrameDecoder()
+    private var decoder = WebSocketFrameDecoder(requireMask: false)
     private var handshakeBuffer = Data()
     private var upgraded = false
     private var reconnectTimer: DispatchSourceTimer?
@@ -64,7 +64,7 @@ final class RelayClient {
         let connection = NWConnection(host: NWEndpoint.Host("127.0.0.1"), port: nwPort, using: parameters)
         self.connection = connection
         handshakeBuffer.removeAll()
-        decoder = WebSocketFrameDecoder()
+        decoder = WebSocketFrameDecoder(requireMask: false)
         upgraded = false
 
         connection.stateUpdateHandler = { [weak self] state in
@@ -140,7 +140,7 @@ final class RelayClient {
             case .text:
                 onControl?(String(decoding: frame.payload, as: UTF8.self))
             case .ping:
-                sendRaw(WebSocketFrame(opcode: .pong, payload: frame.payload).encoded())
+                sendRaw(WebSocketFrame(opcode: .pong, payload: frame.payload).encoded(mask: true))
             case .close:
                 ensureDisconnected()
             default:
@@ -153,11 +153,11 @@ final class RelayClient {
 
     func send(frame: MediaFrame) {
         guard let data = try? frame.encoded() else { return }
-        sendRaw(WebSocketFrame(opcode: .binary, payload: data).encoded())
+        sendRaw(WebSocketFrame(opcode: .binary, payload: data).encoded(mask: true))
     }
 
     func sendJSON(_ data: Data) {
-        sendRaw(WebSocketFrame(opcode: .text, payload: data).encoded())
+        sendRaw(WebSocketFrame(opcode: .text, payload: data).encoded(mask: true))
     }
 
     func sendJSON<T: Encodable>(_ message: T) {
