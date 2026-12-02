@@ -65,7 +65,7 @@ final class VideoEncoder {
             kVTCompressionPropertyKey_ExpectedFrameRate as String: configuration.fps,
             kVTCompressionPropertyKey_AverageBitRate as String: configuration.bitrate,
             kVTCompressionPropertyKey_DataRateLimits as String: [configuration.bitrate / 8, 1],
-            kVTCompressionPropertyKey_Quality as String: 0.65
+            kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality as String: true
         ]
         for (key, value) in properties {
             VTSessionSetProperty(session, key: key as CFString, value: value as CFTypeRef)

@@ -43,6 +43,7 @@ final class RelayClient {
 
     func stop() {
         queue.async { [weak self] in
+            guard let self else { return }
             self.reconnectTimer?.cancel()
             self.reconnectTimer = nil
             self.connection?.cancel()
